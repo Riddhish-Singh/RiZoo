@@ -1,0 +1,1670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>The Epic Interactive Zoo</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stats.js/r17/Stats.min.js"></script> <style>
+        :root {
+            --primary-color: #2e7d2e;
+            --bg-color: #e8f5e8;
+            --card-bg: white;
+            --text-color: #333;
+            --info-bg: #f0f8f0;
+            --shadow: 0 4px 8px rgba(0,0,0,0.1);
+            --accent-color: #ff6b6b;
+        }
+        body.dark-mode {
+            --bg-color: #1a1a1a;
+            --card-bg: #2a2a2a;
+            --text-color: #e8f5e8;
+            --info-bg: #3a3a3a;
+            --shadow: 0 4px 8px rgba(255,255,255,0.1);
+            --accent-color: #ff8e8e;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(to bottom, var(--bg-color), #d4edda);
+            margin: 0;
+            padding: 10px;
+            text-align: center;
+            color: var(--text-color);
+            transition: all 0.5s ease;
+            touch-action: manipulation;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        h1 {
+            color: var(--primary-color);
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 10px;
+            font-size: clamp(1.5rem, 5vw, 2.5rem);
+        }
+        .subtitle {
+            margin-bottom: 20px;
+            opacity: 0.8;
+            font-size: clamp(0.8rem, 3vw, 1rem);
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .search-input, .filter-select, .sort-select, .status-select {
+            padding: 12px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 25px;
+            flex: 1;
+            min-width: 150px;
+            background: var(--card-bg);
+            color: var(--text-color);
+            max-width: 200px;
+        }
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+        }
+        .theme-toggle, .quiz-btn, .share-btn, .tour-btn, .memory-btn, .voice-btn, .export-btn, .import-btn, .random-btn, .vr-btn {
+            padding: 12px 15px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            font-size: clamp(12px, 3vw, 14px);
+            touch-action: manipulation;
+            min-width: 80px;
+        }
+        .theme-toggle:hover, .quiz-btn:hover, .share-btn:hover, .tour-btn:hover, .memory-btn:hover, .voice-btn:hover, .export-btn:hover, .import-btn:hover, .random-btn:hover, .vr-btn:hover {
+            background: #1e5e1e;
+            transform: scale(1.05);
+        }
+        body.dark-mode .theme-toggle, body.dark-mode .quiz-btn, body.dark-mode .share-btn, body.dark-mode .tour-btn, body.dark-mode .memory-btn, body.dark-mode .voice-btn, body.dark-mode .export-btn, body.dark-mode .import-btn, body.dark-mode .random-btn, body.dark-mode .vr-btn {
+            background: #4a4a4a;
+        }
+        body.dark-mode .theme-toggle:hover, body.dark-mode .quiz-btn:hover, body.dark-mode .share-btn:hover, body.dark-mode .tour-btn:hover, body.dark-mode .memory-btn:hover, body.dark-mode .voice-btn:hover, body.dark-mode .export-btn:hover, body.dark-mode .import-btn:hover, body.dark-mode .random-btn:hover, body.dark-mode .vr-btn:hover {
+            background: #5a5a5a;
+        }
+        .zoo-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .animal-card {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            border: 2px solid transparent;
+            touch-action: manipulation;
+        }
+        .animal-card.extinct {
+            border-left: 5px solid #ff0000;
+        }
+        .animal-card.endangered {
+            border-left: 5px solid #ffaa00;
+        }
+        .animal-card.living {
+            border-left: 5px solid #00aa00;
+        }
+        .animal-card:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+            border-color: var(--primary-color);
+        }
+        .animal-image {
+            width: 100%;
+            height: clamp(120px, 25vw, 180px);
+            border-radius: 10px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(60px, 20vw, 100px);
+            color: var(--primary-color);
+            background: linear-gradient(135deg, #f5f7fa, #c3cfe2);
+            transition: transform 0.3s ease;
+        }
+        .animal-card:hover .animal-image {
+            transform: scale(1.1);
+        }
+        body.dark-mode .animal-image {
+            background: linear-gradient(135deg, #2a2a2a, #3a3a3a);
+        }
+        .animal-name {
+            font-size: clamp(1.2rem, 4vw, 1.5rem);
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: var(--primary-color);
+        }
+        .animal-name mark {
+            background-color: #fffb8d;
+            color: black;
+            border-radius: 3px;
+        }
+        body.dark-mode .animal-name mark {
+            background-color: #ffd700;
+        }
+        .animal-category, .animal-status {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        body.dark-mode .animal-category, body.dark-mode .animal-status {
+            color: #aaa;
+        }
+        .animal-status.extinct { color: #ff0000; }
+        .animal-status.endangered { color: #ffaa00; }
+        .animal-status.living { color: #00aa00; }
+        .animal-info {
+            display: none;
+            background: var(--info-bg);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 10px;
+            animation: fadeIn 0.5s ease;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .animal-info.show {
+            display: block;
+        }
+        .conservation-info {
+            background: linear-gradient(135deg, #e6f3ff, #d4edda);
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            font-size: 12px;
+            border-left: 4px solid #00aa00;
+        }
+        body.dark-mode .conservation-info {
+            background: linear-gradient(135deg, #2a4a5a, #1a3a3a);
+        }
+        .sound-btn, .favorite-btn {
+            position: absolute;
+            top: 15px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+            touch-action: manipulation;
+            padding: 10px;
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+        }
+        .sound-btn {
+            left: 15px;
+            background: rgba(46,125,46,0.1);
+        }
+        .favorite-btn {
+            right: 15px;
+            background: rgba(255,235,59,0.1);
+        }
+        .sound-btn:hover, .favorite-btn:hover {
+            transform: scale(1.2);
+        }
+        .favorite-btn.favorited {
+            color: #ffeb3b;
+            animation: pulse 1s infinite;
+            background: rgba(255,235,59,0.2);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        .animal-card.animate {
+            animation: bounce 0.8s ease;
+        }
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-15px); }
+            60% { translateY(-8px); }
+        }
+        .hidden {
+            display: none;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background: var(--card-bg);
+            margin: 5% auto;
+            padding: 20px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 600px;
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        body.dark-mode .modal-content {
+            color: var(--text-color);
+        }
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 32px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.3s ease;
+            touch-action: manipulation;
+            line-height: 1;
+        }
+        .close:hover {
+            color: var(--primary-color);
+        }
+        .vr-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 3000;
+            display: none;
+            background: #000;
+        }
+        #vr-canvas {
+            width: 100%;
+            height: 100%;
+        }
+        .vr-ui {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 10;
+        }
+        .vr-ui button {
+            background: rgba(46,125,46,0.8);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .memory-game {
+            margin: 20px auto;
+            max-width: 400px;
+        }
+        .memory-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+        }
+        .memory-card {
+            aspect-ratio: 1;
+            background: var(--primary-color);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(30px, 8vw, 40px);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            touch-action: manipulation;
+        }
+        .memory-card.flipped {
+            background: white;
+            color: var(--primary-color);
+        }
+        body.dark-mode .memory-card.flipped {
+            background: #555;
+            color: #ccc;
+        }
+        .memory-card.matched {
+            visibility: hidden;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: #ddd;
+            border-radius: 5px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: var(--primary-color);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        body.dark-mode .progress-bar {
+            background: #444;
+        }
+        #favorites-section {
+            margin-top: 50px;
+            padding-top: 30px;
+            border-top: 2px solid #ccc;
+        }
+        body.dark-mode #favorites-section {
+            border-top-color: #555;
+        }
+        .achievements {
+            margin-top: 20px;
+            padding: 15px;
+            background: var(--info-bg);
+            border-radius: 10px;
+        }
+        .achievement {
+            display: inline-block;
+            background: gold;
+            color: black;
+            padding: 5px 10px;
+            margin: 5px;
+            border-radius: 15px;
+            font-size: 12px;
+        }
+        .confetti {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 2000;
+        }
+        .confetti-piece {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #ffeb3b;
+            pointer-events: none;
+            animation: confetti-fall 3s linear infinite;
+        }
+        @keyframes confetti-fall {
+            0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .storage-warning {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px auto;
+            max-width: 600px;
+        }
+        body.dark-mode .storage-warning {
+            background: #3a3a3a;
+            border-color: #666;
+            color: #ffd700;
+        }
+        #stats {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 100;
+        }
+        .quiz-options button {
+            display: block;
+            width: 100%;
+            margin: 5px 0;
+            padding: 10px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+        .quiz-options button:hover {
+            background: #1e5e1e;
+        }
+        .quiz-options button.correct {
+            background: #4CAF50 !important;
+        }
+        .quiz-options button.incorrect {
+            background: #f44336 !important;
+        }
+        #scroll-top-btn {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 100;
+            border: none;
+            outline: none;
+            background-color: var(--primary-color);
+            color: white;
+            cursor: pointer;
+            padding: 15px;
+            border-radius: 50%;
+            font-size: 18px;
+            width: 50px;
+            height: 50px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        #scroll-top-btn:hover {
+            background-color: #1e5e1e;
+        }
+        @media (max-width: 768px) {
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            .search-input, .filter-select, .sort-select, .status-select {
+                width: 100%;
+                max-width: none;
+            }
+            .btn-group {
+                flex-wrap: wrap;
+                width: 100%;
+            }
+            .theme-toggle, .quiz-btn, .share-btn, .tour-btn, .memory-btn, .voice-btn, .export-btn, .import-btn, .random-btn, .vr-btn {
+                flex: 1 1 45%;
+                max-width: none;
+            }
+            .zoo-container {
+                grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+                gap: 15px;
+            }
+            .animal-card {
+                padding: 15px;
+            }
+            .modal-content {
+                margin: 10% auto;
+                width: 95%;
+                padding: 15px;
+            }
+            .memory-board {
+                grid-template-columns: repeat(4, 1fr);
+                gap: 8px;
+            }
+            .memory-card {
+                font-size: 25px;
+            }
+        }
+        @media (max-width: 480px) {
+            body {
+                padding: 5px;
+            }
+            .zoo-container {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+            .btn-group {
+                flex-direction: column;
+            }
+            .theme-toggle, .quiz-btn, .share-btn, .tour-btn, .memory-btn, .voice-btn, .export-btn, .import-btn, .random-btn, .vr-btn {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body class="day-mode">
+    <h1>🌍 The Epic Interactive Zoo</h1>
+    <p class="subtitle">Living, Endangered, Extinct • Optimized VR • Conservation • Mobile-Ready</p>
+    
+    <div class="controls">
+        <input type="text" class="search-input" placeholder="🔍 Search...">
+        <select class="filter-select">
+            <option value="">All Categories</option>
+            <option value="mammal">🦁 Mammals</option>
+            <option value="bird">🐦 Birds</option>
+            <option value="reptile">🐍 Reptiles</option>
+            <option value="aquatic">🐟 Aquatic</option>
+            <option value="insect">🦋 Insects</option>
+            <option value="prehistoric">🦴 Prehistoric</option>
+        </select>
+        <select class="status-select">
+            <option value="">All Status</option>
+            <option value="living">🌿 Living</option>
+            <option value="endangered">⚠️ Endangered</option>
+            <option value="extinct">💀 Extinct</option>
+        </select>
+        <select class="sort-select">
+            <option value="name">Sort Name (A-Z)</option>
+            <option value="name_desc">Sort Name (Z-A)</option>
+            <option value="category">Sort Category</option>
+            <option value="random">Randomize</option>
+        </select>
+    </div>
+    <div class="btn-group">
+        <button class="theme-toggle" onclick="toggleTheme()">🌙 Dark</button>
+        <button class="quiz-btn" onclick="startQuiz()">🧠 Quiz</button>
+        <button class="tour-btn" onclick="startTour()">🗺️ Tour</button>
+        <button class="memory-btn" onclick="startMemoryGame()">🧩 Memory</button>
+        <button class="voice-btn" onclick="toggleVoice()">🔊 Voice</button>
+        <button class="random-btn" onclick="randomFact()">🎲 Fact</button>
+        <button class="vr-btn" onclick="toggleVR()">🕶️ VR Zoo</button>
+        <button class="export-btn" onclick="exportFavorites()">📤 Export</button>
+        <button class="import-btn" onclick="triggerImport()">📥 Import</button>
+        <button class="share-btn" onclick="shareFavorites()">🔗 Share</button>
+    </div>
+    
+    <input type="file" id="import-file" accept=".json" style="display: none;">
+    
+    <div id="storage-warning" class="storage-warning" style="display: none;"></div>
+    
+    <div class="progress-bar" id="progress-bar" style="display: none;">
+        <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    
+    <div class="zoo-container" id="zoo-container">
+        </div>
+
+    <div id="favorites-section" style="display: none;">
+        <h2>⭐ Your Favorites Collection</h2>
+        <div id="favorites-container" class="zoo-container"></div>
+        <div class="achievements" id="achievements-section">
+            <h3>🏆 Achievements</h3>
+            <div id="achievements-list"></div>
+        </div>
+    </div>
+
+    <div id="info-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+    <div id="quiz-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeQuiz()">×</span>
+            <div class="quiz-container">
+                <div id="quiz-question" class="quiz-question" style="font-size: 1.2rem; font-weight: bold; margin-bottom: 15px;"></div>
+                <div class="quiz-options" id="quiz-options"></div>
+                <div id="quiz-score" style="margin-top: 15px; font-weight: bold;"></div>
+                <div class="leaderboard" id="quiz-leaderboard" style="display: none; margin-top: 20px;"></div>
+                <button id="quiz-next-btn" onclick="nextQuizQuestion()" style="margin-top: 15px; padding: 10px 20px; border-radius: 25px; background: var(--primary-color); color: white; border: none;">Next</button>
+            </div>
+        </div>
+    </div>
+    <div id="memory-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeMemoryGame()">×</span>
+            <h2>🧩 Animal Memory Match</h2>
+            <div class="memory-game">
+                <p>Score: <span id="memory-score">0</span> | Moves: <span id="memory-moves">0</span></p>
+                <div class="memory-board" id="memory-board"></div>
+                <button onclick="resetMemoryGame()" style="margin-top: 10px; padding: 10px 20px; border-radius: 25px; background: var(--primary-color); color: white; border: none;">New Game</button>
+            </div>
+        </div>
+    </div>
+    <div id="tour-modal" class="modal">
+        <div class="modal-content" style="max-height: 80vh; overflow-y: auto;">
+            <span class="close" onclick="closeTour()">×</span>
+            <h2>🗺️ Guided Virtual Tour</h2>
+            <div id="tour-steps"></div>
+        </div>
+    </div>
+    <div id="random-fact-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeRandomFact()">&times;</span>
+            <h2>🎲 Random Animal Fact</h2>
+            <div id="random-fact-body"></div>
+        </div>
+    </div>
+
+    <div id="vr-container" class="vr-container">
+        <div class="vr-ui">
+            <button onclick="toggleVR()">Exit VR</button>
+            <button onclick="resetVR()">Reset View</button>
+            <div id="stats"></div>
+        </div>
+        <canvas id="vr-canvas"></canvas>
+    </div>
+
+    <div id="confetti" class="confetti"></div>
+    <button id="scroll-top-btn" onclick="scrollToTop()">⬆️</button>
+
+    <script>
+        // ##################################################################
+        // # 1. ANIMAL DATA STORE
+        // # All animal data is now in this single array.
+        // # To add/edit/remove animals, just modify this array!
+        // ##################################################################
+        const ANIMAL_DATA = [
+            // Living Mammals
+            { name: "Lion", emoji: "🦁", category: "mammal", status: "living", info: "Lions are majestic big cats, kings of the savanna. They live in prides and their roar can be heard up to 8 km away!", question: "What is a group of lions called?", answer: "A pride", tour: 1, sound: "Roar" },
+            { name: "Elephant", emoji: "🐘", category: "mammal", status: "living", info: "African elephants are the largest land animals, with incredible memory. They use their trunks like a Swiss Army knife!", question: "How much can an elephant weigh?", answer: "Up to 6 tons", tour: 2, sound: "Trumpet" },
+            { name: "Hippo", emoji: "🦛", category: "mammal", status: "living", info: "Hippos secrete a red 'blood sweat' that protects their skin from the sun. They're surprisingly fast on land!", question: "What color is hippo sweat?", answer: "Red", tour: 3, sound: "Grunt" },
+            { name: "Giraffe", emoji: "🦒", category: "mammal", status: "living", info: "Giraffes are the tallest mammals on Earth. Their long necks help them eat leaves from tall trees.", question: "What do giraffes eat?", answer: "Leaves", tour: 4, sound: "Hum" },
+            { name: "Monkey", emoji: "🐒", category: "mammal", status: "living", info: "Monkeys are clever primates known for their agility and social groups. Many have prehensile tails.", question: "What is a prehensile tail used for?", answer: "Grabbing", tour: 5, sound: "Chatter" },
+            { name: "Zebra", emoji: "🦓", category: "mammal", status: "living", info: "Zebras have unique black and white stripes, like a fingerprint. They live in herds in Africa.", question: "Are zebra stripes unique?", answer: "Yes", tour: 6, sound: "Neigh" },
+            { name: "Kangaroo", emoji: "🦘", category: "mammal", status: "living", info: "Kangaroos are marsupials from Australia that hop on their powerful hind legs and carry babies in a pouch.", question: "What is a baby kangaroo called?", answer: "A joey", tour: 7, sound: "Chortle" },
+            { name: "Koala", emoji: "🐨", category: "mammal", status: "living", info: "Koalas are marsupials that live in Australia and eat eucalyptus leaves. They sleep up to 20 hours a day!", question: "What is a koala's primary food?", answer: "Eucalyptus", tour: 8, sound: "Snore" },
+            { name: "Sloth", emoji: "🦥", category: "mammal", status: "living", info: "Sloths are the world's slowest mammals, spending most of their lives upside down in trees.", question: "Where do sloths live?", answer: "In trees", tour: 9, sound: "Squeak" },
+            { name: "Fox", emoji: "🦊", category: "mammal", status: "living", info: "Foxes are clever, adaptable mammals. The Red Fox is the most common, found all over the world.", question: "What sound does a fox make?", answer: "A scream or bark", tour: 10, sound: "Bark" },
+            { name: "Hedgehog", emoji: "🦔", category: "mammal", status: "living", info: "Hedgehogs have thousands of sharp spines (quills) that they use for defense by rolling into a ball.", question: "What does a hedgehog do when scared?", answer: "Rolls into a ball", tour: 11, sound: "Snuffle" },
+
+            // Living Birds
+            { name: "Penguin", emoji: "🐧", category: "bird", status: "living", info: "Penguins are flightless birds that are excellent swimmers. They live almost exclusively in the Southern Hemisphere.", question: "Can penguins fly?", answer: "No", tour: 12, sound: "Honk" },
+            { name: "Eagle", emoji: "🦅", category: "bird", status: "living", info: "Eagles are large birds of prey with powerful talons and incredible eyesight, allowing them to spot prey from high above.", question: "What is an eagle's best sense?", answer: "Eyesight", tour: 13, sound: "Screech" },
+            { name: "Owl", emoji: "🦉", category: "bird", status: "living", info: "Owls are nocturnal birds of prey with large eyes and the ability to turn their heads almost all the way around.", question: "When are owls most active?", answer: "At night", tour: 14, sound: "Hoot" },
+            { name: "Parrot", emoji: "🦜", category: "bird", status: "living", info: "Parrots are colorful birds known for their intelligence and ability to mimic human speech.", question: "What are parrots known for mimicking?", answer: "Human speech", tour: 15, sound: "Squawk" },
+            { name: "Flamingo", emoji: "🦩", category: "bird", status: "living", info: "Flamingos get their bright pink color from eating shrimp and algae. They often stand on one leg.", question: "Why are flamingos pink?", answer: "Their food (shrimp/algae)", tour: 16, sound: "Squawk" },
+
+            // Living Reptiles
+            { name: "Crocodile", emoji: "🐊", category: "reptile", status: "living", info: "Crocodiles are large aquatic reptiles with powerful jaws. They are ambush predators that wait for prey near water.", question: "What is a crocodile's strongest muscle?", answer: "Its jaw", tour: 17, sound: "Hiss" },
+            { name: "Snake", emoji: "🐍", category: "reptile", status: "living", info: "Snakes are legless reptiles. Some are venomous, but most are harmless constrictors or swallow prey whole.", question: "How do snakes smell?", answer: "With their tongue", tour: 18, sound: "Hiss" },
+            { name: "Turtle", emoji: "🐢", category: "reptile", status: "living", info: "Turtles are reptiles known for their hard shell, which protects them from predators. They live on land and in water.", question: "What is a turtle's shell for?", answer: "Protection", tour: 19, sound: "Grunt" },
+            
+            // Living Aquatic
+            { name: "Shark", emoji: "🦈", category: "aquatic", status: "living", info: "Sharks are fish with skeletons made of cartilage, not bone. The Great White Shark is a famous apex predator.", question: "What is a shark's skeleton made of?", answer: "Cartilage", tour: 20, sound: "Whoosh" },
+            { name: "Octopus", emoji: "🐙", category: "aquatic", status: "living", info: "Octopuses are highly intelligent invertebrates with eight arms, three hearts, and blue blood. They can change color instantly.", question: "How many hearts does an octopus have?", answer: "Three", tour: 21, sound: "Blub" },
+            { name: "Whale", emoji: "🐋", category: "aquatic", status: "living", info: "Whales are the largest mammals on Earth. The Blue Whale is the largest animal that has ever lived.", question: "What is the largest animal on Earth?", answer: "The Blue Whale", tour: 22, sound: "Song" },
+            { name: "Dolphin", emoji: "🐬", category: "aquatic", status: "living", info: "Dolphins are highly intelligent marine mammals known for their playful behavior and use of echolocation.", question: "What do dolphins use to 'see' underwater?", answer: "Echolocation", tour: 23, sound: "Click" },
+
+            // Living Insects
+            { name: "Butterfly", emoji: "🦋", category: "insect", status: "living", info: "Butterflies are insects known for their colorful wings and their life cycle of metamorphosis (caterpillar to butterfly).", question: "What is a butterfly before it changes?", answer: "A caterpillar", tour: 24, sound: "Flutter" },
+            { name: "Honeybee", emoji: "🐝", category: "insect", status: "living", info: "Honeybees live in large colonies, communicate by 'dancing,' and produce honey. They are vital for pollination.", question: "How do bees communicate?", answer: "By dancing", tour: 25, sound: "Buzz" },
+            { name: "Ant", emoji: "🐜", category: "insect", status: "living", info: "Ants are social insects that live in organized colonies. They can carry objects many times their own weight.", question: "Are ants strong?", answer: "Yes", tour: 26, sound: "Rustle" },
+
+            // Endangered
+            { name: "Panda", emoji: "🐼", category: "mammal", status: "endangered", info: "Giant Pandas are native to China and are famous for eating almost exclusively bamboo. They are a symbol of conservation.", question: "What is a panda's main food?", answer: "Bamboo", tour: 27, conservation: "Conservation: Habitat protection in China, breeding programs, and 'Panda Diplomacy' to raise awareness." },
+            { name: "Gorilla", emoji: "🦍", category: "mammal", status: "endangered", info: "Gorillas are the largest living primates, sharing 98% of their DNA with humans. They are threatened by poaching and habitat loss.", question: "What is the largest primate?", answer: "Gorilla", tour: 28, conservation: "Conservation: Dian Fossey Gorilla Fund, national park protection, anti-poaching patrols in Rwanda, Uganda, and DRC." },
+            { name: "Tiger", emoji: "🐅", category: "mammal", status: "endangered", info: "Tigers are the largest cats in the world, known for their powerful bodies and striped coats. They are threatened by poaching.", question: "What is the largest cat species?", answer: "Tiger", tour: 29, conservation: "Conservation: Project Tiger (India), WWF 'Tx2' goal to double tiger numbers, anti-poaching efforts." },
+            { name: "Vaquita", emoji: "🐬", category: "aquatic", status: "endangered", info: "Vaquitas are the world's most endangered marine mammal, with fewer than 10 left. They are caught in illegal fishing nets.", question: "What's the most endangered marine mammal?", answer: "Vaquita", tour: 30, conservation: "Conservation: Ban on gillnet fishing, Sea Shepherd patrols, NOAA awareness campaigns." },
+            { name: "Javan Rhino", emoji: "🦏", category: "mammal", status: "endangered", info: "Javan rhinos are critically endangered with only about 75 left in Java. They are hunted for their horns.", question: "How many Javan rhinos are left?", answer: "About 75", tour: 31, conservation: "Conservation: Habitat management in Ujung Kulon National Park, International Rhino Foundation, vaccination programs." },
+            { name: "Amur Leopard", emoji: "🐆", category: "mammal", status: "endangered", info: "Amur leopards are the rarest big cats, with under 100 in the wild. They survive harsh Siberian winters with thick fur.", question: "Rarest big cat?", answer: "Amur Leopard", tour: 32, conservation: "Conservation: WWF protected lands expansion, anti-poaching in Russia/China, education against logging." },
+            { name: "Hawksbill Sea Turtle", emoji: "🐢", category: "reptile", status: "endangered", info: "Hawksbills have curved beaks for sponges and are critically endangered due to shell trade for jewelry.", question: "Why are hawksbills endangered?", answer: "Shell trade", tour: 33, conservation: "Conservation: NOAA habitat protection, LED nets to reduce bycatch, WWF nesting site protected areas." },
+
+            // Extinct
+            { name: "Dodo", emoji: "🐦", category: "bird", status: "extinct", info: "Dodos were flightless birds from Mauritius, extinct by 1690 due to humans and invasive species like rats.", question: "Why did dodos go extinct?", answer: "Humans and rats", tour: 34, sound: "Squawk" },
+            { name: "Woolly Mammoth", emoji: "🦣", category: "prehistoric", status: "extinct", info: "Woolly mammoths roamed the Ice Age tundra, extinct around 4,000 years ago. They had curved tusks and thick fur.", question: "When did woolly mammoths go extinct?", answer: "About 4,000 years ago", tour: 35, sound: "Trumpet" },
+            { name: "Thylacine", emoji: "🐅", category: "mammal", status: "extinct", info: "Thylacines, or Tasmanian tigers, were marsupial carnivores extinct in 1936. They had distinctive stripes.", question: "What was a thylacine?", answer: "Tasmanian tiger", tour: 36, sound: "Growl" },
+            { name: "Passenger Pigeon", emoji: "🐦", category: "bird", status: "extinct", info: "Passenger pigeons once numbered in billions but went extinct in 1914 due to overhunting and habitat loss.", question: "When did passenger pigeons go extinct?", answer: "1914", tour: 37, sound: "Coo" },
+            { name: "Saber-Toothed Cat", emoji: "🐱", category: "prehistoric", status: "extinct", info: "Saber-toothed cats (like Smilodon) had 12-inch fangs for slashing prey, extinct 10,000 years ago.", question: "What were saber-toothed cats known for?", answer: "Long fangs", tour: 38, sound: "Roar" },
+            { name: "Megalodon", emoji: "🦈", category: "prehistoric", status: "extinct", info: "Megalodons were giant sharks up to 60 ft long, extinct 3.6 million years ago. They hunted whales.", question: "How long was a megalodon?", answer: "Up to 60 ft", tour: 39, sound: "Whoosh" },
+            { name: "Tyrannosaurus Rex", emoji: "🦖", category: "prehistoric", status: "extinct", info: "T-Rex was one of the largest land carnivores of all time, living 68-66 million years ago. It had a massive skull and tiny arms.", question: "What is a T-Rex's most famous feature?", answer: "Its tiny arms", tour: 40, sound: "Roar" }
+        ];
+
+        // ##################################################################
+        // # 2. APPLICATION STATE & HELPERS
+        // ##################################################################
+        
+        let currentQuizAnimal = null;
+        let quizScore = 0;
+        let quizQuestions = [];
+        let currentQuizIndex = 0;
+        let favorites = [];
+        let achievements = [];
+        let useLocalStorage = true;
+        let storageWarningShown = false;
+        let tourStep = 0;
+        let voiceEnabled = false;
+        let synth = window.speechSynthesis;
+        let memoryPairs = ['🦁','🦁','🐘','🐘','🦒','🦒','🐧','🐧','🐒','🐒','🐅','🐅','🐼','🐼','🐨','🐨']; // 8 pairs
+        let flippedCards = [];
+        let memoryScore = 0;
+        let memoryMoves = 0;
+
+        // VR Variables
+        let vrScene, vrCamera, vrRenderer, vrGroup, vrStats;
+        let isVR = false;
+        let targetRotationX = 0, targetRotationY = 0;
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+
+        // DOM Element cache
+        const zooContainer = document.getElementById('zoo-container');
+        const searchInput = document.querySelector('.search-input');
+        const filterSelect = document.querySelector('.filter-select');
+        const statusSelect = document.querySelector('.status-select');
+        const sortSelect = document.querySelector('.sort-select');
+        const scrollTopBtn = document.getElementById('scroll-top-btn');
+
+        // Safe localStorage wrapper
+        function safeLocalStorage(key, value = null) {
+            try {
+                if (value !== null) {
+                    localStorage.setItem(key, JSON.stringify(value));
+                } else {
+                    const item = localStorage.getItem(key);
+                    return item ? JSON.parse(item) : [];
+                }
+            } catch (e) {
+                console.error('localStorage error:', e);
+                useLocalStorage = false;
+                if (!storageWarningShown) {
+                    const warning = document.getElementById('storage-warning');
+                    warning.innerHTML = '<strong>⚠️ Storage Limited:</strong> Data won\'t save permanently. Run on a local server for full features!';
+                    warning.style.display = 'block';
+                    storageWarningShown = true;
+                }
+                return [];
+            }
+        }
+
+        // Shuffle utility
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // ##################################################################
+        // # 3. CORE APPLICATION LOGIC (RENDER, FILTER, EVENTS)
+        // ##################################################################
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // Load data
+            favorites = safeLocalStorage('zooFavorites');
+            achievements = safeLocalStorage('zooAchievements');
+
+            // Setup listeners
+            searchInput.addEventListener('input', updateVisibility);
+            filterSelect.addEventListener('change', updateVisibility);
+            statusSelect.addEventListener('change', updateVisibility);
+            sortSelect.addEventListener('change', updateVisibility);
+            document.getElementById('import-file').addEventListener('change', handleImport);
+            
+            // Use event delegation for all animal card clicks
+            zooContainer.addEventListener('click', handleCardClick);
+            
+            // Initial render
+            updateThemeByTime();
+            updateVisibility(); // This will call renderZoo
+            loadFavorites();
+            updateFavoritesSection();
+            updateAchievementsSection();
+        });
+
+        /**
+         * Master function to render animal cards to the DOM.
+         * This is called by updateVisibility.
+         */
+        function renderZoo(animalsToRender, searchTerm = "") {
+            zooContainer.innerHTML = ''; // Clear existing
+            if (animalsToRender.length === 0) {
+                zooContainer.innerHTML = '<p>No animals match your search. Try again!</p>';
+                return;
+            }
+
+            const fragment = document.createDocumentFragment();
+            animalsToRender.forEach(animal => {
+                const card = document.createElement('div');
+                card.className = `animal-card ${animal.status}`;
+                // Set all data attributes for use in modals/clicks
+                Object.keys(animal).forEach(key => {
+                    card.dataset[key] = animal[key];
+                });
+
+                // NEW: Highlight search term
+                const displayName = searchTerm
+                    ? animal.name.replace(new RegExp(searchTerm, 'gi'), '<mark>$&</mark>')
+                    : animal.name;
+
+                card.innerHTML = `
+                    <button class="sound-btn" data-sound="${animal.sound || '...'}">🔊</button>
+                    <button class="favorite-btn ${favorites.includes(animal.name) ? 'favorited' : ''}">⭐</button>
+                    <div class="animal-image">${animal.emoji}</div>
+                    <div class="animal-name">${displayName}</div>
+                    <div class="animal-category">${animal.category}</div>
+                    <div class="animal-status">${animal.status}</div>
+                `;
+                fragment.appendChild(card);
+            });
+            zooContainer.appendChild(fragment);
+        }
+
+        /**
+         * Master function to filter, sort, and trigger rendering.
+         * This is the heart of the app's interactivity.
+         */
+        function updateVisibility() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const filter = filterSelect.value;
+            const statusFilter = statusSelect.value;
+            const sort = sortSelect.value;
+
+            let filteredAnimals = ANIMAL_DATA.filter(animal => {
+                const nameMatch = animal.name.toLowerCase().includes(searchTerm);
+                const categoryMatch = !filter || animal.category === filter;
+                const statusMatch = !statusFilter || animal.status === statusFilter;
+                return nameMatch && categoryMatch && statusMatch;
+            });
+
+            // Sorting logic
+            switch (sort) {
+                case 'name':
+                    filteredAnimals.sort((a, b) => a.name.localeCompare(b.name));
+                    break;
+                case 'name_desc':
+                    filteredAnimals.sort((a, b) => b.name.localeCompare(a.name));
+                    break;
+                case 'category':
+                    filteredAnimals.sort((a, b) => a.category.localeCompare(b.category));
+                    break;
+                case 'random':
+                    shuffle(filteredAnimals);
+                    break;
+            }
+
+            renderZoo(filteredAnimals, searchTerm);
+        }
+
+        /**
+         * Handles all clicks inside the main zoo container using event delegation.
+         */
+        function handleCardClick(e) {
+            const card = e.target.closest('.animal-card');
+            if (!card) return; // Clicked on the container background
+
+            const animalName = card.dataset.name;
+
+            if (e.target.closest('.favorite-btn')) {
+                toggleFavorite(e.target.closest('.favorite-btn'), animalName);
+                return;
+            }
+            if (e.target.closest('.sound-btn')) {
+                playAnimalSound(e, card.dataset.sound);
+                return;
+            }
+            
+            // Clicked on the card itself
+            showModal(card);
+            playSound(440, 100);
+        }
+
+        // ##################################################################
+        // # 4. FEATURE: MODALS & INFO
+        // ##################################################################
+
+        function showModal(card) {
+            const modal = document.getElementById('info-modal');
+            const body = document.getElementById('modal-body');
+            const { name, emoji, status, info, conservation, sound } = card.dataset;
+
+            let conservationHtml = '';
+            if (conservation) {
+                conservationHtml = `<div class="conservation-info">${conservation}</div>`;
+            }
+
+            body.innerHTML = `
+                <div style="text-align: center;">
+                    <div style="font-size: clamp(80px, 25vw, 120px);">${emoji}</div>
+                    <h2>${name}</h2>
+                    <p><strong>Status:</strong> ${status}</p>
+                    <p>${info}</p>
+                    ${conservationHtml}
+                    <div style="margin: 20px 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;">
+                        <button onclick="startQuizForAnimal('${name}')" style="padding: 10px 20px; border-radius: 25px; background: var(--primary-color); color: white; border: none; cursor: pointer;">🧠 Quiz</button>
+                        <button onclick="highlightInTour('${name}')" style="padding: 10px 20px; border-radius: 25px; background: var(--primary-color); color: white; border: none; cursor: pointer;">🗺️ Spotlight</button>
+                        <button onclick="playAnimalSound(null, '${sound}')" style="padding: 10px 20px; border-radius: 25px; background: var(--primary-color); color: white; border: none; cursor: pointer;">🔊 Sound</button>
+                    </div>
+                </div>
+            `;
+            modal.style.display = 'block';
+            speakText(info);
+            card.classList.add('animate');
+            setTimeout(() => card.classList.remove('animate'), 800);
+        }
+
+        function closeModal() {
+            document.getElementById('info-modal').style.display = 'none';
+        }
+
+        function randomFact() {
+            const randomAnimal = ANIMAL_DATA[Math.floor(Math.random() * ANIMAL_DATA.length)];
+            const randomModal = document.getElementById('random-fact-modal');
+            document.getElementById('random-fact-body').innerHTML = `<p>${randomAnimal.info}</p>`;
+            randomModal.style.display = 'block';
+            speakText(randomAnimal.info);
+        }
+
+        function closeRandomFact() {
+            document.getElementById('random-fact-modal').style.display = 'none';
+        }
+
+        // ##################################################################
+        // # 5. FEATURE: AUDIO & THEME
+        // ##################################################################
+
+        /**
+         * BUG FIX: Corrected theme logic to use 'dark-mode' consistently.
+         */
+        function updateThemeByTime() {
+            const hour = new Date().getHours();
+            const btn = document.querySelector('.theme-toggle');
+            if (hour >= 20 || hour < 6) { // 8 PM to 6 AM
+                document.body.classList.add('dark-mode');
+                btn.textContent = '☀️ Light';
+            } else {
+                document.body.classList.remove('dark-mode');
+                btn.textContent = '🌙 Dark';
+            }
+        }
+
+        function toggleTheme() {
+            document.body.classList.toggle('dark-mode');
+            const btn = document.querySelector('.theme-toggle');
+            btn.textContent = document.body.classList.contains('dark-mode') ? '☀️ Light' : '🌙 Dark';
+            playSound(600, 150);
+        }
+
+        function playSound(frequency, duration) {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                oscillator.frequency.value = frequency;
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration / 1000);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + duration / 1000);
+            } catch (e) {
+                console.log('Audio not supported');
+            }
+        }
+
+        /**
+         * NEW FEATURE: Animal sounds now use Speech Synthesis to say the sound
+         * instead of just playing a beep.
+         */
+        function playAnimalSound(event, soundWord) {
+            if (event) event.stopPropagation();
+            if (voiceEnabled && synth) {
+                const utterance = new SpeechSynthesisUtterance(soundWord);
+                utterance.rate = 1.0;
+                utterance.pitch = 0.8;
+                synth.speak(utterance);
+            } else {
+                // Fallback to beep if voice is off
+                playSound(440, 500);
+            }
+        }
+
+        function speakText(text) {
+            if (voiceEnabled && synth) {
+                // Cancel any previous speech to avoid overlap
+                synth.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 0.9;
+                synth.speak(utterance);
+            }
+        }
+
+        function toggleVoice() {
+            voiceEnabled = !voiceEnabled;
+            const btn = document.querySelector('.voice-btn');
+            btn.textContent = voiceEnabled ? '🔇 Mute' : '🔊 Voice';
+            if (voiceEnabled) {
+                speakText('Voice enabled!');
+            } else {
+                synth.cancel(); // Stop any speech
+            }
+        }
+
+        // ##################################################################
+        // # 6. FEATURE: FAVORITES, ACHIEVEMENTS, IMPORT/EXPORT
+        // ##################################################################
+
+        function toggleFavorite(btn, name) {
+            const index = favorites.indexOf(name);
+            if (index > -1) {
+                favorites.splice(index, 1);
+                btn.classList.remove('favorited');
+                playSound(220, 200);
+            } else {
+                favorites.push(name);
+                btn.classList.add('favorited');
+                playSound(880, 100);
+                checkAchievement('Collector', favorites.length >= 5);
+            }
+            if (useLocalStorage) safeLocalStorage('zooFavorites', favorites);
+            updateFavoritesSection();
+            document.getElementById('favorites-section').style.display = favorites.length > 0 ? 'block' : 'none';
+        }
+
+        /**
+         * Updates the favorites section by rendering cards from the ANIMAL_DATA array.
+         */
+        function updateFavoritesSection() {
+            const container = document.getElementById('favorites-container');
+            container.innerHTML = '';
+            if (favorites.length === 0) {
+                container.innerHTML = '<p>No favorites yet! Star some animals. 🌟</p>';
+                return;
+            }
+            
+            const favAnimals = ANIMAL_DATA.filter(animal => favorites.includes(animal.name));
+            
+            favAnimals.forEach(animal => {
+                const card = document.createElement('div');
+                card.className = `animal-card ${animal.status}`;
+                Object.keys(animal).forEach(key => {
+                    card.dataset[key] = animal[key];
+                });
+
+                card.innerHTML = `
+                    <button class="sound-btn" onclick="playAnimalSound(event, '${animal.sound || '...'}')">🔊</button>
+                    <button class="favorite-btn favorited" onclick="toggleFavorite(this, '${animal.name}')">⭐</button>
+                    <div class="animal-image">${animal.emoji}</div>
+                    <div class="animal-name">${animal.name}</div>
+                    <div class="animal-category">${animal.category}</div>
+                    <div class="animal-status">${animal.status}</div>
+                `;
+                card.addEventListener('click', (e) => {
+                    if (e.target.closest('.favorite-btn') || e.target.closest('.sound-btn')) return;
+                    showModal(card);
+                });
+                container.appendChild(card);
+            });
+        }
+
+        /**
+         * Re-syncs the "favorited" class on all visible cards in the main list.
+         * This is needed after import or load.
+         */
+        function loadFavorites() {
+            document.querySelectorAll('#zoo-container .animal-card').forEach(card => {
+                if (favorites.includes(card.dataset.name)) {
+                    card.querySelector('.favorite-btn').classList.add('favorited');
+                } else {
+                    card.querySelector('.favorite-btn').classList.remove('favorited');
+                }
+            });
+        }
+
+        function updateAchievementsSection() {
+            const list = document.getElementById('achievements-list');
+            list.innerHTML = '';
+            achievements.forEach(ach => {
+                const badge = document.createElement('span');
+                badge.classList.add('achievement');
+                badge.textContent = ach;
+                list.appendChild(badge);
+            });
+        }
+
+        function checkAchievement(name, condition) {
+            if (condition && !achievements.includes(name)) {
+                achievements.push(name);
+                if (useLocalStorage) safeLocalStorage('zooAchievements', achievements);
+                updateAchievementsSection();
+                showConfetti();
+            }
+        }
+
+        function showConfetti() {
+            const confetti = document.getElementById('confetti');
+            confetti.innerHTML = '';
+            for (let i = 0; i < 50; i++) {
+                const piece = document.createElement('div');
+                piece.classList.add('confetti-piece');
+                piece.style.left = Math.random() * 100 + 'vw';
+                piece.style.background = `hsl(${Math.random() * 360}, 100%, 50%)`;
+                piece.style.animationDelay = Math.random() * 3 + 's';
+                confetti.appendChild(piece);
+            }
+            setTimeout(() => confetti.innerHTML = '', 3000);
+        }
+
+        function exportFavorites() {
+            if (favorites.length === 0 && achievements.length === 0) {
+                alert('No favorites or achievements to export!');
+                return;
+            }
+            const data = { favorites, achievements };
+            const dataStr = JSON.stringify(data, null, 2);
+            const blob = new Blob([dataStr], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'zoo-data.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        /**
+         * NEW FEATURE: Import data from a JSON file.
+         */
+        function triggerImport() {
+            document.getElementById('import-file').click();
+        }
+
+        function handleImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.favorites) {
+                        favorites = data.favorites;
+                        safeLocalStorage('zooFavorites', favorites);
+                    }
+                    if (data.achievements) {
+                        achievements = data.achievements;
+                        safeLocalStorage('zooAchievements', achievements);
+                    }
+                    
+                    // Refresh UI
+                    loadFavorites(); // Updates stars on main list
+                    updateFavoritesSection(); // Re-renders favorites section
+                    updateAchievementsSection(); // Re-renders achievements
+                    document.getElementById('favorites-section').style.display = favorites.length > 0 ? 'block' : 'none';
+                    alert('Data imported successfully!');
+
+                } catch (err) {
+                    alert('Failed to import file. Make sure it is a valid zoo-data.json file.');
+                    console.error('Import failed:', err);
+                }
+            };
+            reader.readAsText(file);
+            // Reset input so importing the same file again works
+            event.target.value = null;
+        }
+
+
+        function shareFavorites() {
+            if (favorites.length === 0) return alert('No favorites to share!');
+            const url = window.location.href + '?favorites=' + encodeURIComponent(favorites.join(','));
+            if (navigator.share) {
+                navigator.share({ title: 'My Zoo Favorites', text: 'Check out my favorite animals!', url })
+                    .catch(console.error);
+            } else {
+                prompt('Share this link:', url);
+            }
+            playSound(900, 100);
+        }
+
+        // ##################################################################
+        // # 7. FEATURE: QUIZ GAME
+        // ##################################################################
+
+        /**
+         * NEW FEATURE: Generates 3 random, incorrect answers (distractors)
+         * from the main animal data, ensuring they are not the correct answer.
+         */
+        function getDistractors(correctAnswer) {
+            const allAnswers = ANIMAL_DATA.map(a => a.answer);
+            const distractors = new Set();
+            while (distractors.size < 3) {
+                const randomAnswer = allAnswers[Math.floor(Math.random() * allAnswers.length)];
+                if (randomAnswer !== correctAnswer) {
+                    distractors.add(randomAnswer);
+                }
+            }
+            return Array.from(distractors);
+        }
+
+        function startQuiz() {
+            const visibleCards = document.querySelectorAll('#zoo-container .animal-card');
+            if (visibleCards.length < 4) return alert('Need at least 4 animals visible to start a quiz!');
+            
+            // Get animals from the currently visible list
+            const visibleAnimals = Array.from(visibleCards).map(card => ANIMAL_DATA.find(a => a.name === card.dataset.name));
+            quizQuestions = shuffle(visibleAnimals).slice(0, 5); // 5 random questions
+            
+            quizScore = 0;
+            currentQuizIndex = 0;
+            document.getElementById('quiz-leaderboard').style.display = 'none';
+            document.getElementById('quiz-modal').style.display = 'block';
+            nextQuizQuestion();
+        }
+        
+        function startQuizForAnimal(animalName) {
+            const animal = ANIMAL_DATA.find(a => a.name === animalName);
+            if (!animal) return;
+            quizQuestions = [animal]; // Quiz with just this one animal
+            quizScore = 0;
+            currentQuizIndex = 0;
+            document.getElementById('quiz-leaderboard').style.display = 'none';
+            document.getElementById('info-modal').style.display = 'none'; // Close info modal
+            document.getElementById('quiz-modal').style.display = 'block';
+            nextQuizQuestion();
+        }
+
+        function nextQuizQuestion() {
+            updateProgress();
+            const nextBtn = document.getElementById('quiz-next-btn');
+            
+            if (currentQuizIndex >= quizQuestions.length) {
+                document.getElementById('quiz-question').textContent = `Complete! Score: ${quizScore}/${quizQuestions.length}`;
+                document.getElementById('quiz-options').innerHTML = '';
+                document.getElementById('quiz-score').textContent = '';
+                nextBtn.textContent = 'New Quiz';
+                nextBtn.onclick = startQuiz;
+                
+                checkAchievement('Quiz Master', quizScore === 5 && quizQuestions.length === 5);
+                saveQuizScore(quizScore);
+                showLeaderboard();
+                return;
+            }
+            
+            nextBtn.textContent = 'Next';
+            nextBtn.onclick = nextQuizQuestion;
+            nextBtn.style.display = 'none'; // Hide until answer is selected
+
+            currentQuizAnimal = quizQuestions[currentQuizIndex];
+            const questionEl = document.getElementById('quiz-question');
+            const optionsEl = document.getElementById('quiz-options');
+            const resultEl = document.getElementById('quiz-score');
+
+            questionEl.textContent = currentQuizAnimal.question;
+            speakText(currentQuizAnimal.question);
+
+            // NEW: Generate realistic options
+            const correctAnswer = currentQuizAnimal.answer;
+            const distractors = getDistractors(correctAnswer);
+            let options = shuffle([...distractors, correctAnswer]);
+
+            optionsEl.innerHTML = '';
+            options.forEach(option => {
+                const btn = document.createElement('button');
+                btn.textContent = option;
+                btn.onclick = (e) => checkQuizAnswer(e.target, option === correctAnswer);
+                optionsEl.appendChild(btn);
+            });
+            
+            resultEl.textContent = `Question ${currentQuizIndex + 1} of ${quizQuestions.length} | Score: ${quizScore}`;
+        }
+
+        function checkQuizAnswer(btn, isCorrect) {
+            const optionsEl = document.getElementById('quiz-options');
+            const buttons = optionsEl.querySelectorAll('button');
+
+            buttons.forEach(b => {
+                b.disabled = true;
+                const animal = quizQuestions[currentQuizIndex];
+                if (b.textContent === animal.answer) {
+                    b.classList.add('correct');
+                } else if (b === btn) { // if this is the one they clicked and it's wrong
+                    b.classList.add('incorrect');
+                }
+            });
+
+            if (isCorrect) {
+                quizScore++;
+                playSound(800, 200);
+            } else {
+                playSound(200, 300);
+            }
+            
+            document.getElementById('quiz-next-btn').style.display = 'block';
+            currentQuizIndex++;
+        }
+
+        function saveQuizScore(score) {
+            let scores = safeLocalStorage('zooQuizScores');
+            scores.push({ score, total: quizQuestions.length, date: new Date().toLocaleDateString() });
+            scores.sort((a, b) => b.score - a.score);
+            scores = scores.slice(0, 10);
+            safeLocalStorage('zooQuizScores', scores);
+        }
+
+        function showLeaderboard() {
+            const leaderboard = document.getElementById('quiz-leaderboard');
+            let scores = safeLocalStorage('zooQuizScores');
+            let html = '<h3>🏆 Top Scores</h3><ul>';
+            scores.forEach((s, i) => html += `<li>${i+1}. ${s.score}/${s.total || 5} on ${s.date}</li>`);
+            html += '</ul>';
+            leaderboard.innerHTML = html;
+            leaderboard.style.display = 'block';
+        }
+
+        function closeQuiz() {
+            document.getElementById('quiz-modal').style.display = 'none';
+            document.getElementById('progress-bar').style.display = 'none';
+        }
+
+        // ##################################################################
+        // # 8. FEATURE: MEMORY GAME
+        // ##################################################################
+
+        function startMemoryGame() {
+            document.getElementById('memory-modal').style.display = 'block';
+            resetMemoryGame();
+        }
+
+        function resetMemoryGame() {
+            // Get 8 random emojis from the animal data
+            const randomAnimals = shuffle([...ANIMAL_DATA]).slice(0, 8);
+            const emojis = randomAnimals.map(a => a.emoji);
+            memoryPairs = shuffle([...emojis, ...emojis]); // 8 pairs, 16 cards
+
+            const board = document.getElementById('memory-board');
+            board.innerHTML = '';
+            memoryScore = 0;
+            memoryMoves = 0;
+            flippedCards = [];
+            updateMemoryScore();
+
+            memoryPairs.forEach((emoji, i) => {
+                const card = document.createElement('div');
+                card.classList.add('memory-card');
+                card.dataset.emoji = emoji;
+                card.dataset.index = i;
+                card.onclick = flipCard;
+                board.appendChild(card);
+            });
+        }
+
+        function flipCard(e) {
+            const card = e.target;
+            if (flippedCards.length < 2 && !card.classList.contains('flipped') && !card.classList.contains('matched')) {
+                card.classList.add('flipped');
+                card.textContent = card.dataset.emoji;
+                flippedCards.push(card);
+
+                if (flippedCards.length === 2) {
+                    memoryMoves++;
+                    updateMemoryScore();
+                    setTimeout(checkMatch, 1000);
+                }
+            }
+        }
+
+        function checkMatch() {
+            if (flippedCards[0].dataset.emoji === flippedCards[1].dataset.emoji) {
+                flippedCards.forEach(c => c.classList.add('matched'));
+                memoryScore++;
+                playSound(1000, 150);
+                if (memoryScore === (memoryPairs.length / 2)) {
+                    checkAchievement('Memory Master', true);
+                    alert(`You won! Score: ${memoryScore} pairs in ${memoryMoves} moves!`);
+                }
+            } else {
+                flippedCards.forEach(c => {
+                    c.classList.remove('flipped');
+                    c.textContent = '';
+                });
+                playSound(200, 150);
+            }
+            flippedCards = [];
+            updateMemoryScore();
+        }
+
+        function updateMemoryScore() {
+            document.getElementById('memory-score').textContent = memoryScore;
+            document.getElementById('memory-moves').textContent = memoryMoves;
+        }
+
+        function closeMemoryGame() {
+            document.getElementById('memory-modal').style.display = 'none';
+        }
+
+        // ##################################################################
+        // # 9. FEATURE: VIRTUAL TOUR
+        // ##################################################################
+
+        function startTour() {
+            const steps = ANIMAL_DATA.filter(a => a.tour).sort((a, b) => a.tour - b.tour);
+            const modal = document.getElementById('tour-modal');
+            const stepsContainer = document.getElementById('tour-steps');
+            stepsContainer.innerHTML = '';
+
+            steps.forEach((step, index) => {
+                const stepDiv = document.createElement('div');
+                stepDiv.classList.add('tour-step');
+                stepDiv.innerHTML = `
+                    <h3>Step ${step.tour}: ${step.name} (${step.status})</h3>
+                    <p>${step.info}</p>
+                    <div style="font-size: clamp(60px, 20vw, 80px);">${step.emoji}</div>
+                `;
+                stepDiv.onclick = () => {
+                    closeTour();
+                    highlightInTour(step.name);
+                };
+                stepsContainer.appendChild(stepDiv);
+            });
+
+            tourStep = 0;
+            // highlightTourStep(); // Auto-scroll removed, user can scroll manually
+            modal.style.display = 'block';
+        }
+
+        function highlightInTour(name) {
+            // Reset filters to make sure animal is visible
+            searchInput.value = name;
+            filterSelect.value = '';
+            statusSelect.value = '';
+            sortSelect.value = 'name';
+            updateVisibility();
+
+            const card = document.querySelector(`[data-name="${name}"]`);
+            if (card) {
+                card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                card.style.borderColor = 'gold';
+                card.style.transform = 'scale(1.05)';
+                setTimeout(() => {
+                    card.style.borderColor = 'transparent';
+                    card.style.transform = 'scale(1)';
+                }, 2000);
+                playSound(700, 150);
+            }
+        }
+
+        function closeTour() {
+            document.getElementById('tour-modal').style.display = 'none';
+            tourStep = 0;
+        }
+
+        // ##################################################################
+        // # 10. FEATURE: VR ZOO (Optimized)
+        // ##################################################################
+        
+        // BUG FIX: Removed redundant gyro listener from DOMContentLoaded
+        
+        function initVR() {
+            const container = document.getElementById('vr-container');
+            const canvas = document.getElementById('vr-canvas');
+            vrScene = new THREE.Scene();
+            vrCamera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            vrRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+            vrRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // Cap pixel ratio
+            vrRenderer.setSize(window.innerWidth, window.innerHeight);
+            vrRenderer.setClearColor(0x87CEEB, 1); // Sky blue
+
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            vrScene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+            directionalLight.position.set(5, 10, 5);
+            vrScene.add(directionalLight);
+
+            // Get emojis from our data
+            const animalEmojis = ANIMAL_DATA.map(a => a.emoji).slice(0, 30); // Cap at 30 for performance
+            const instanceCount = animalEmojis.length;
+            const geometry = new THREE.SphereGeometry(0.5, 16, 16); // Low poly
+            const material = new THREE.MeshLambertMaterial({ color: 0x00ff00 });
+            vrGroup = new THREE.InstancedMesh(geometry, material, instanceCount);
+            vrScene.add(vrGroup);
+
+            const dummy = new THREE.Object3D();
+            for (let i = 0; i < instanceCount; i++) {
+                dummy.position.x = Math.cos(i * 0.5) * 5;
+                dummy.position.z = Math.sin(i * 0.5) * 5;
+                dummy.position.y = Math.random() * 2 - 1;
+                dummy.updateMatrix();
+                vrGroup.setMatrixAt(i, dummy.matrix);
+                vrGroup.setColorAt(i, new THREE.Color().setHSL(i / instanceCount, 1, 0.5));
+            }
+            vrGroup.instanceMatrix.needsUpdate = true;
+            vrGroup.instanceColor.needsUpdate = true;
+
+            vrCamera.position.z = 8;
+
+            vrStats = new Stats();
+            vrStats.showPanel(0); // FPS
+            document.getElementById('stats').appendChild(vrStats.dom);
+
+            // Controls
+            let isDragging = false;
+            let previousMousePosition = { x: 0, y: 0 };
+            canvas.addEventListener('mousedown', onVRMouseDown);
+            canvas.addEventListener('touchstart', onVRTouchStart, { passive: false });
+            canvas.addEventListener('mousemove', onVRMouseMove);
+            canvas.addEventListener('touchmove', onVRTouchMove, { passive: false });
+            canvas.addEventListener('mouseup', onVRMouseUp);
+            canvas.addEventListener('touchend', onVRMouseUp);
+
+            function onVRMouseDown(event) {
+                isDragging = true;
+                previousMousePosition = { x: event.clientX, y: event.clientY };
+            }
+            function onVRTouchStart(event) {
+                isDragging = true;
+                const touch = event.touches[0];
+                previousMousePosition = { x: touch.clientX, y: touch.clientY };
+                event.preventDefault();
+            }
+            function onVRMouseMove(event) {
+                if (!isDragging) return;
+                const deltaMove = { x: event.clientX - previousMousePosition.x, y: event.clientY - previousMousePosition.y };
+                targetRotationY += deltaMove.x * 0.01;
+                targetRotationX += deltaMove.y * 0.01;
+                previousMousePosition = { x: event.clientX, y: event.clientY };
+            }
+            function onVRTouchMove(event) {
+                if (!isDragging) return;
+                const touch = event.touches[0];
+                const deltaMove = { x: touch.clientX - previousMousePosition.x, y: touch.clientY - previousMousePosition.y };
+                targetRotationY += deltaMove.x * 0.01;
+                targetRotationX += deltaMove.y * 0.01;
+                previousMousePosition = { x: touch.clientX, y: touch.clientY };
+                event.preventDefault();
+            }
+            function onVRMouseUp() { isDragging = false; }
+
+            // Gyro for mobile VR
+            if (window.DeviceOrientationEvent) {
+                window.addEventListener('deviceorientation', onDeviceOrientation);
+            }
+
+            function onDeviceOrientation(event) {
+                if (!isVR) return;
+                const alpha = event.alpha ? THREE.MathUtils.degToRad(event.alpha) : 0;
+                const beta = event.beta ? THREE.MathUtils.degToRad(event.beta) : 0;
+                targetRotationY = alpha;
+                targetRotationX = -beta;
+            }
+
+            // Optimized Animate Loop
+            let lastTime = 0;
+            const fpsCap = window.innerWidth < 768 ? 30 : 60; // Lower FPS on mobile
+            
+            function animateVR(time) {
+                if (!isVR) return;
+                requestAnimationFrame(animateVR);
+                
+                if (time - lastTime < 1000 / fpsCap) return;
+                lastTime = time;
+
+                if (vrStats) vrStats.begin();
+                vrGroup.rotation.y += 0.005;
+                vrCamera.rotation.y += (targetRotationY - vrCamera.rotation.y) * 0.05;
+                vrCamera.rotation.x += (targetRotationX - vrCamera.rotation.x) * 0.05;
+                vrRenderer.render(vrScene, vrCamera);
+                if (vrStats) vrStats.end();
+            }
+            animateVR(0);
+        }
+
+        function toggleVR() {
+            const container = document.getElementById('vr-container');
+            isVR = !isVR;
+            if (isVR) {
+                container.style.display = 'block';
+                if (!vrScene) initVR();
+                document.body.style.overflow = 'hidden';
+            } else {
+                container.style.display = 'none';
+                document.body.style.overflow = 'auto';
+            }
+        }
+
+        function resetVR() {
+            targetRotationX = 0;
+            targetRotationY = 0;
+            vrCamera.position.set(0, 0, 8);
+            vrGroup.rotation.y = 0;
+        }
+
+        window.addEventListener('resize', () => {
+            if (vrRenderer) {
+                vrCamera.aspect = window.innerWidth / window.innerHeight;
+                vrCamera.updateProjectionMatrix();
+                vrRenderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        });
+
+        // ##################################################################
+        // # 11. MISC. UTILITIES
+        // ##################################################################
+
+        function updateProgress() {
+            const bar = document.getElementById('progress-bar');
+            const fill = document.getElementById('progress-fill');
+            if (quizQuestions.length > 0) {
+                const progress = ((currentQuizIndex) / quizQuestions.length) * 100;
+                fill.style.width = progress + '%';
+                bar.style.display = 'block';
+            } else {
+                bar.style.display = 'none';
+            }
+        }
+
+        // Window click for closing modals
+        window.onclick = function(event) {
+            const modals = ['info-modal', 'quiz-modal', 'memory-modal', 'tour-modal', 'random-fact-modal'];
+            modals.forEach(id => {
+                if (event.target.id === id) {
+                    event.target.style.display = 'none';
+                    if (id === 'quiz-modal') closeQuiz();
+                }
+            });
+        };
+
+        // NEW FEATURE: Scroll to Top button
+        window.onscroll = function() {
+            if (document.body.scrollTop > 200 || document.documentElement.scrollTop > 200) {
+                scrollTopBtn.style.display = "block";
+            } else {
+                scrollTopBtn.style.display = "none";
+            }
+        };
+
+        function scrollToTop() {
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        }
+
+    </script>
+</body>
+</html>
